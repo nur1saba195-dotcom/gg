@@ -1,0 +1,19 @@
+services:
+  vps-gurad-agent:
+    build: .
+    container_name: vps-gurad-agent
+    network_mode: host
+    pid: host
+    privileged: true
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 64
+    environment:
+      VPS_GURAD_SERVER: ${VPS_GURAD_SERVER}
+      VPS_GURAD_AGENT_TOKEN: ${VPS_GURAD_AGENT_TOKEN}
+      VPS_GURAD_AGENT_ID: ${VPS_GURAD_AGENT_ID:-docker-agent}
+    volumes:
+      - /var/log:/var/log:ro
+      - /run:/run:ro
+      - /etc/machine-id:/etc/machine-id:ro

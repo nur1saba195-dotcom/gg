@@ -1,0 +1,17 @@
+{
+  "name": "vps-gurad-allattacks",
+  "version": "4.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "agent": "node agent.js",
+    "setup": "node setup.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0"
+  }
+}
