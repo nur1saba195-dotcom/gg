@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VPS Gurad — Security Console</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+:root{
+  /* ---- Token system: instrument-panel / radar-scope vernacular, not generic dark-SaaS ---- */
+  --void:#0A0E14;           /* base — near-black with a whisper of blue, like a CRT screen off */
+  --panel:#10151D;          /* raised surface */
+  --steel:#1C2733;          /* chrome / structural lines */
+  --steel-dim:#161F29;
+  --hairline:#232E3A;
+  --ink:#D8E4EC;             /* primary data text — cold cyan-white, calm not neon */
+  --ink-dim:#7C8A99;         /* secondary / labels */
+  --ink-faint:#4C5866;
+  --alert:#FF3B30;           /* critical — real alert-light red, used ONLY for active threats */
+  --alert-dim:#3A1414;
+  --caution:#E8A33D;         /* watching, not yet acting — instrument-panel amber */
+  --caution-dim:#332714;
+  --clear:#3ECF8E;           /* desaturated success green, kept quiet so it never competes with red */
+  --clear-dim:#12291F;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --sans:'Inter',system-ui,sans-serif;
+}
+
+*{box-sizing:border-box}
+html{background:var(--void)}
+body{
+  margin:0;font-family:var(--sans);background:var(--void);color:var(--ink);
+  min-height:100vh;
+}
+/* Faint scanline + vignette texture — subtle, referencing a CRT/radar scope, not a decoration layered on top */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    repeating-linear-gradient(180deg,transparent 0,transparent 3px,#ffffff05 3px,#ffffff05 4px),
+    radial-gradient(ellipse at 50% -10%,#1C2733 0%,transparent 55%);
+}
+.hidden{display:none!important}
+:focus-visible{outline:2px solid var(--clear);outline-offset:2px}
+
+/* ---------------- Login ---------------- */
+.login-shell{position:relative;z-index:1;max-width:380px;margin:14vh auto 0;padding:0 20px}
+.login-mark{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:28px}
+.login-mark .dot{width:8px;height:8px;border-radius:50%;background:var(--clear);box-shadow:0 0 8px var(--clear)}
+.login-mark span{font-family:var(--mono);font-weight:700;letter-spacing:.14em;font-size:13px;color:var(--ink-dim);text-transform:uppercase}
+.login-panel{background:var(--panel);border:1px solid var(--hairline);padding:28px 26px}
+.login-panel h1{font-family:var(--mono);font-size:15px;letter-spacing:.06em;font-weight:600;margin:0 0 4px;color:var(--ink)}
+.login-panel .sub{font-family:var(--mono);font-size:12px;color:var(--ink-faint);margin:0 0 22px}
+.field{
+  width:100%;margin:0 0 12px;padding:12px 13px;background:var(--void);border:1px solid var(--hairline);
+  color:var(--ink);font-family:var(--mono);font-size:13px;outline:none;transition:border-color .15s;
+}
+.field:focus{border-color:var(--ink-dim)}
+.field::placeholder{color:var(--ink-faint)}
+.btn-primary{
+  width:100%;margin-top:6px;padding:12px;background:var(--ink);color:var(--void);border:none;
+  font-family:var(--mono);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  cursor:pointer;transition:opacity .15s;
+}
+.btn-primary:hover{opacity:.85}
+.err{font-family:var(--mono);font-size:12px;color:var(--alert);margin:10px 0 0;min-height:14px}
+
+/* ---------------- App shell ---------------- */
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 20px 48px}
+
+/* Header chrome bar — instrument readout, not a card */
+.chrome{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px;background:var(--panel);border:1px solid var(--hairline);border-top:2px solid var(--ink-dim);
+  margin-top:24px;position:relative;overflow:hidden;
+}
+/* Signature element: a continuous radar-sweep beam across the header chrome —
+   literal to the subject (scanning for threats), the one bold animated moment. */
+.chrome::after{
+  content:"";position:absolute;top:0;bottom:0;width:140px;
+  background:linear-gradient(90deg,transparent,#3ECF8E14 45%,#3ECF8E22 50%,#3ECF8E14 55%,transparent);
+  animation:sweep 5s linear infinite;pointer-events:none;
+}
+@keyframes sweep{0%{left:-140px}100%{left:calc(100% + 140px)}}
+@media (prefers-reduced-motion:reduce){.chrome::after{animation:none;display:none}.pulse{animation:none!important}}
+
+.brand{display:flex;align-items:center;gap:14px}
+.brand-mark{font-family:var(--mono);font-weight:700;font-size:16px;letter-spacing:.05em;color:var(--ink)}
+.brand-sub{font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-top:2px;letter-spacing:.03em}
+.status-live{display:flex;align-items:center;gap:8px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--clear);box-shadow:0 0 6px var(--clear);animation:blip 2s ease-in-out infinite}
+@keyframes blip{0%,100%{opacity:1}50%{opacity:.35}}
+.status-live span{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--clear);text-transform:uppercase}
+.btn-ghost{
+  background:transparent;border:1px solid var(--hairline);color:var(--ink-dim);padding:8px 14px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:.15s;
+}
+.btn-ghost:hover{border-color:var(--ink-dim);color:var(--ink)}
+
+/* Instrument strip — inline readouts, hairline-divided, not a grid of rounded cards */
+.strip{display:flex;background:var(--panel);border:1px solid var(--hairline);border-top:none}
+.stat{flex:1;padding:16px 20px;border-right:1px solid var(--hairline)}
+.stat:last-child{border-right:none}
+.stat .label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:6px}
+.stat .num{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--ink);line-height:1}
+.stat.stat-alert .num{color:var(--alert)}
+
+section{margin-top:22px}
+.section-head{display:flex;align-items:baseline;gap:10px;margin-bottom:0;padding:0 2px}
+.section-head h2{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 8px}
+
+.scope{background:var(--panel);border:1px solid var(--hairline);position:relative}
+.scope-inner{overflow:auto}
+.scroll-hint{
+  display:none;align-items:center;gap:6px;padding:7px 14px;background:var(--steel);
+  border-bottom:1px solid var(--hairline);font-family:var(--mono);font-size:10px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);
+}
+.scroll-hint svg{width:11px;height:11px;flex-shrink:0}
+@media(max-width:760px){
+  .scroll-hint{display:flex}
+  .scope-inner table{min-width:640px}
+}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+th{
+  text-align:left;padding:10px 14px;color:var(--ink-faint);font-weight:600;font-size:10px;
+  letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--hairline);white-space:nowrap;
+}
+td{padding:11px 14px;border-bottom:1px solid var(--steel-dim);color:var(--ink);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#ffffff05}
+.sev-th{width:4px;padding:0!important}
+
+/* Severity edge bar — the scannable-at-a-glance device: color alone tells the story before any text is read */
+.sev-cell{position:relative;padding-left:18px!important}
+.sev-cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+.sev-critical .sev-cell::before{background:var(--alert);box-shadow:0 0 6px #FF3B3066}
+.sev-watch .sev-cell::before{background:var(--caution)}
+.sev-clear .sev-cell::before{background:var(--clear)}
+
+.pill{
+  display:inline-block;padding:2px 8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;border:1px solid currentColor;
+}
+.pill-blocked{color:var(--alert);background:var(--alert-dim)}
+.pill-watch{color:var(--caution);background:var(--caution-dim)}
+.pill-failed{color:var(--ink-dim);background:var(--steel-dim)}
+
+.empty{padding:36px 20px;text-align:center;font-family:var(--mono);color:var(--ink-faint);font-size:12.5px}
+.agent-id{color:var(--ink-faint);font-size:10.5px;margin-top:2px}
+.hostname-cell{line-height:1.5}
+
+@media(max-width:760px){
+  .strip{flex-wrap:wrap}
+  .stat{flex:1 1 50%;border-bottom:1px solid var(--hairline)}
+  .stat:nth-child(2n){border-right:none}
+  main{padding:0 12px 32px}
+  .chrome{padding:14px;flex-wrap:wrap;gap:10px}
+  .brand-sub{max-width:220px}
+  .scope{position:relative}
+  .scope table{min-width:640px}
+}
+</style>
+</head>
+<body>
+
+<div id="login" class="login-shell hidden">
+  <div class="login-mark"><span class="dot"></span><span>VPS Gurad</span></div>
+  <div class="login-panel">
+    <h1>Security Console</h1>
+    <p class="sub">Authenticate to view live threat data</p>
+    <form id="lf">
+      <input id="u" class="field" placeholder="username" autocomplete="username">
+      <input id="p" type="password" class="field" placeholder="password" autocomplete="current-password">
+      <button class="btn-primary">Sign in</button>
+      <p id="le" class="err"></p>
+    </form>
+  </div>
+</div>
+
+<main id="app" class="hidden">
+  <div class="chrome">
+    <div class="brand">
+      <div>
+        <div class="brand-mark">VPS GURAD</div>
+        <div class="brand-sub">Multi-VPS Threat Detection &amp; Auto-Block</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:18px">
+      <div class="status-live"><span class="pulse"></span><span>Monitoring</span></div>
+      <button id="logout" class="btn-ghost">Logout</button>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="stat"><div class="label">VPS Agents</div><div id="agents" class="num">0</div></div>
+    <div class="stat"><div class="label">Connections</div><div id="conn" class="num">0</div></div>
+    <div class="stat"><div class="label">Blocked</div><div id="blocked" class="num">0</div></div>
+    <div class="stat stat-alert"><div class="label">Active Threats</div><div id="threats" class="num">0</div></div>
+  </div>
+
+  <section>
+    <div class="section-head"><h2>Threat Intelligence</h2></div>
+    <div class="scope">
+      <div class="scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5l-5 7 5 7M16 5l5 7-5 7"/></svg>Scroll for more columns</div>
+      <div class="scope-inner">
+        <table>
+          <thead><tr><th class="sev-th"></th><th>Source IP</th><th>Type</th><th>Score</th><th>Conns</th><th>Action</th><th>VPS</th></tr></thead>
+          <tbody id="tr"></tbody>
+        </table>
+      </div>
+      <div id="tr-empty" class="empty hidden">No threats detected — all clear</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Protected VPS</h2></div>
+    <div class="scope">
+      <div class="scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5l-5 7 5 7M16 5l5 7-5 7"/></svg>Scroll for more columns</div>
+      <div class="scope-inner">
+        <table>
+          <thead><tr><th>Hostname / Agent</th><th>OS</th><th>CPU</th><th>RAM</th><th>Last Seen</th></tr></thead>
+          <tbody id="ar"></tbody>
+        </table>
+      </div>
+      <div id="ar-empty" class="empty hidden">No agents connected yet — start agent.js on a VPS to see it here</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $=x=>document.querySelector(x);
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function me(){let r=await fetch("/api/me");let d=await r.json();d.loggedIn?showApp():showLogin()}
+function showLogin(){$("#login").classList.remove("hidden");$("#app").classList.add("hidden")}
+function showApp(){$("#login").classList.add("hidden");$("#app").classList.remove("hidden");load()}
+
+let loginFailCount=0;
+$("#lf").onsubmit=async e=>{
+  e.preventDefault();$("#le").innerHTML="";
+  let r=await fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("#u").value,password:$("#p").value})});
+  if(r.ok){loginFailCount=0;showApp();return}
+  loginFailCount++;
+  let msg="Invalid username or password";
+  if(loginFailCount>=2){
+    msg+='<br><span style="color:var(--ink-dim);font-size:11px">Forgot it? On the server, run: <code style="color:var(--ink)">sudo ./install.sh --reset-credentials</code></span>';
+  }
+  $("#le").innerHTML=msg;
+};
+$("#logout").onclick=async()=>{await fetch("/api/logout",{method:"POST"});showLogin()};
+
+const REASON_LABEL={
+  connection_flood:"Conn. Flood",connection_flood_watch:"Conn. Watch",syn_flood:"SYN Flood",
+  port_scan:"Port Scan",auth_brute_force:"Login Brute-Force",udp_flood_signal:"UDP Flood",
+  http_flood:"HTTP Flood",observe:"Observe"
+};
+
+// Severity maps to the left-edge color bar — critical (red) for anything
+// actually blocked, watch (amber) for elevated-but-not-yet-acted, clear
+// (green) reserved for a possible future "resolved" state.
+function severityClass(a){
+  if(a.action==="blocked")return"sev-critical";
+  if(a.action==="block_failed")return"sev-critical";
+  return"sev-watch";
+}
+function actionPill(a){
+  if(a.action==="blocked")return`<span class="pill pill-blocked">Blocked</span>`;
+  if(a.action==="block_failed")return`<span class="pill pill-failed">Block Failed</span>`;
+  return`<span class="pill pill-watch">Watching</span>`;
+}
+
+async function load(){
+  let r=await fetch("/api/status");
+  if(r.status===401)return showLogin();
+  let d=await r.json();
+
+  $("#agents").textContent=d.agents.length;
+  $("#conn").textContent=d.agents.reduce((n,a)=>n+a.connections,0).toLocaleString();
+  $("#blocked").textContent=d.agents.reduce((n,a)=>n+a.blocked,0);
+  $("#threats").textContent=d.attackers.length;
+
+  $("#tr").innerHTML=d.attackers.map(a=>`<tr class="${severityClass(a)}">
+    <td class="sev-cell"></td>
+    <td>${esc(a.ip)}</td>
+    <td>${esc(REASON_LABEL[a.reason]||a.reason||"—")}</td>
+    <td>${a.score}</td>
+    <td>${a.connections}</td>
+    <td>${actionPill(a)}</td>
+    <td style="color:var(--ink-faint)">${esc(a.agentId)}</td>
+  </tr>`).join("");
+  $("#tr-empty").classList.toggle("hidden",d.attackers.length>0);
+
+  $("#ar").innerHTML=d.agents.map(a=>`<tr>
+    <td class="hostname-cell">${esc(a.hostname)}<div class="agent-id">${esc(a.agentId)}</div></td>
+    <td style="color:var(--ink-dim)">${esc(a.os)}</td>
+    <td>${a.cpu}%</td>
+    <td>${a.memory} MB</td>
+    <td style="color:var(--ink-faint)">${Math.max(0,Math.round((Date.now()-a.lastSeen)/1000))}s ago</td>
+  </tr>`).join("");
+  $("#ar-empty").classList.toggle("hidden",d.agents.length>0);
+}
+
+me();
+setInterval(()=>{if(!$("#app").classList.contains("hidden"))load()},3000);
+</script>
+</body>
+</html>
