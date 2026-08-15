@@ -1,0 +1,48 @@
+[Unit]
+Description=VPS Gurad — central security dashboard
+Documentation=file:///opt/vps-guard/README.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node /opt/vps-guard/server.js
+WorkingDirectory=/opt/vps-guard
+
+# Runs unprivileged: the dashboard only listens on a local HTTP port and
+# reads config.json/agents.json — it never touches the firewall or reads
+# privileged system state, so it should not run as root. Create the user
+# first with:  sudo useradd --system --no-create-home --shell /usr/sbin/nologin vpsgurad
+# then:        sudo chown -R vpsgurad:vpsgurad /opt/vps-guard
+User=vpsgurad
+Group=vpsgurad
+
+Restart=always
+RestartSec=3
+
+# Resource guardrails: if an extreme event or malformed input ever drives
+# the process toward runaway memory/CPU, systemd contains and restarts it
+# instead of allowing the protection service to consume the whole VPS.
+MemoryMax=256M
+MemoryHigh=192M
+CPUQuota=50%
+TasksMax=64
+LimitNOFILE=4096
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vps-gurad-dashboard
+
+# Meaningful sandboxing since this process has no legitimate reason to
+# need broad system access — a compromised dashboard process is confined
+# to its own working directory and cannot escalate, write outside it, or
+# gain new privileges.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/vps-guard
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

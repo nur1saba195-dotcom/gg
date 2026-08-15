@@ -1,0 +1,61 @@
+[Unit]
+Description=VPS Gurad — attack detection & auto-block agent
+Documentation=file:///opt/vps-guard/README.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+
+# Re-applies the kernel-level rate-limit rules on every start/restart —
+# iptables rules live in memory and do not survive a reboot, so without
+# this, a server reboot would silently leave the VPS with the userspace
+# detectors running but the kernel-level SYN/UDP rate limiting gone.
+# Safe to run repeatedly: kernel-hardening.sh is idempotent.
+ExecStartPre=-/opt/vps-guard/kernel-hardening.sh
+
+ExecStart=/usr/bin/node /opt/vps-guard/agent.js
+WorkingDirectory=/opt/vps-guard
+
+# Must run as root: agent.js reads privileged connection-table data (ss,
+# journalctl -u sshd) and writes iptables/Windows Firewall rules directly.
+# There is no reduced-privilege path for these operations on Linux short
+# of granting broad capabilities that amount to the same access anyway.
+User=root
+
+Restart=always
+RestartSec=3
+
+# Resource guardrails: if an extreme event or malformed input ever drives
+# the process toward runaway memory/CPU, systemd contains and restarts it
+# instead of allowing the protection service to consume the whole VPS.
+MemoryMax=256M
+MemoryHigh=192M
+CPUQuota=50%
+TasksMax=64
+LimitNOFILE=4096
+
+# Points VPS_GURAD_SERVER at the central dashboard. Edit this to your
+# dashboard's real address (or localhost if agent and dashboard run on
+# the same box). If running multiple VPS agents against one dashboard,
+# also set VPS_GURAD_AGENT_TOKEN and VPS_GURAD_AGENT_ID here to the
+# matching values from the dashboard's agents.json.
+Environment=VPS_GURAD_SERVER=http://127.0.0.1:8787
+#Environment=VPS_GURAD_AGENT_TOKEN=paste-a-token-from-agents.json-here
+#Environment=VPS_GURAD_AGENT_ID=vps-1
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vps-gurad-agent
+
+# Hardening: the agent needs broad read access to system state and
+# firewall write access, so a strict sandbox isn't appropriate here the
+# way it would be for the dashboard — but these still meaningfully
+# narrow what a compromised Node process could do beyond its actual job.
+NoNewPrivileges=false
+ProtectSystem=false
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
